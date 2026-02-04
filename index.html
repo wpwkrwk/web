@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>커스텀 보이스 카운터</title>
+    <style>
+        :root {
+            --primary-color: #00cec9;
+            --bg-color: #dfe6e9;
+        }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 320px;
+        }
+        .input-group {
+            margin: 15px 0;
+            text-align: left;
+        }
+        label {
+            font-size: 14px;
+            color: #636e72;
+            display: block;
+            margin-bottom: 5px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        #display {
+            font-size: 80px;
+            font-weight: 800;
+            color: #2d3436;
+            margin: 20px 0;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            transition: 0.2s;
+        }
+        button:hover {
+            filter: brightness(0.9);
+        }
+        button:disabled {
+            background-color: #b2bec3;
+        }
+        .stop-btn {
+            background-color: #ff7675;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2 style="margin-top:0">보이스 카운터</h2>
+    
+    <div class="input-group">
+        <label>목표 숫자 (최대)</label>
+        <input type="number" id="maxNum" value="500">
+    </div>
+    
+    <div class="input-group">
+        <label>시간 간격 (초)</label>
+        <input type="number" id="intervalSec" value="7">
+    </div>
+
+    <div id="display">0</div>
+
+    <button id="startBtn">시작</button>
+    <button id="stopBtn" class="stop-btn" style="display:none;">중단</button>
+</div>
+
+<script>
+    const display = document.getElementById('display');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const maxNumInput = document.getElementById('maxNum');
+    const intervalInput = document.getElementById('intervalSec');
+    
+    let currentNumber = 1;
+    let timer = null;
+
+    function speak(text) {
+        // 이전 음성이 재생 중이면 취소해서 밀리지 않게 함
+        window.speechSynthesis.cancel();
+        const message = new SpeechSynthesisUtterance(text);
+        message.lang = 'ko-KR';
+        window.speechSynthesis.speak(message);
+    }
+
+    function count() {
+        const max = parseInt(maxNumInput.value);
+        
+        if (currentNumber > max) {
+            stopCounting();
+            speak("목표에 도달했습니다.");
+            return;
+        }
+
+        display.textContent = currentNumber;
+        speak(currentNumber.toString());
+        currentNumber++;
+    }
+
+    function startCounting() {
+        const interval = parseInt(intervalInput.value) * 1000;
+        
+        if(isNaN(interval) || interval <= 0) {
+            alert("올바른 시간을 입력해주세요.");
+            return;
+        }
+
+        currentNumber = 1;
+        startBtn.disabled = true;
+        stopBtn.style.display = 'block';
+        
+        count(); // 즉시 시작
+        timer = setInterval(count, interval);
+    }
+
+    function stopCounting() {
+        clearInterval(timer);
+        startBtn.disabled = false;
+        stopBtn.style.display = 'none';
+        display.textContent = "0";
+        window.speechSynthesis.cancel();
+    }
+
+    startBtn.addEventListener('click', startCounting);
+    stopBtn.addEventListener('click', stopCounting);
+</script>
+
+</body>
+</html>
