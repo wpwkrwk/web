@@ -3,10 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>커스텀 보이스 카운터</title>
+    <title>커스텀 보이스 카운터 Pro</title>
     <style>
         :root {
-            --primary-color: #00cec9;
+            --primary-color: #0984e3;
+            --pause-color: #fdcb6e;
+            --stop-color: #d63031;
             --bg-color: #dfe6e9;
         }
         body {
@@ -24,54 +26,54 @@
             border-radius: 24px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.1);
             text-align: center;
-            width: 320px;
+            width: 350px;
         }
         .input-group {
-            margin: 15px 0;
+            margin: 12px 0;
             text-align: left;
         }
         label {
-            font-size: 14px;
+            font-size: 13px;
             color: #636e72;
             display: block;
             margin-bottom: 5px;
         }
-        input {
+        input, select {
             width: 100%;
             padding: 10px;
             border: 2px solid #eee;
             border-radius: 8px;
             box-sizing: border-box;
-            font-size: 16px;
+            font-size: 15px;
         }
         #display {
-            font-size: 80px;
+            font-size: 90px;
             font-weight: 800;
             color: #2d3436;
-            margin: 20px 0;
+            margin: 15px 0;
+            line-height: 1;
+        }
+        .btn-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
         }
         button {
-            width: 100%;
-            padding: 15px;
-            font-size: 18px;
+            padding: 12px;
+            font-size: 16px;
             font-weight: bold;
             cursor: pointer;
-            background-color: var(--primary-color);
-            color: white;
             border: none;
-            border-radius: 12px;
+            border-radius: 10px;
             transition: 0.2s;
+            color: white;
         }
-        button:hover {
-            filter: brightness(0.9);
-        }
-        button:disabled {
-            background-color: #b2bec3;
-        }
-        .stop-btn {
-            background-color: #ff7675;
-            margin-top: 10px;
-        }
+        #startBtn { background-color: var(--primary-color); grid-column: span 2; }
+        #pauseBtn { background-color: var(--pause-color); color: #2d3436; }
+        #stopBtn { background-color: var(--stop-color); }
+        button:hover { filter: brightness(0.9); }
+        button:disabled { background-color: #b2bec3; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -80,33 +82,56 @@
     <h2 style="margin-top:0">보이스 카운터</h2>
     
     <div class="input-group">
-        <label>목표 숫자 (최대)</label>
-        <input type="number" id="maxNum" value="500">
+        <label>읽기 방식</label>
+        <select id="voiceType">
+            <option value="sino">일, 이, 삼 (한자어)</option>
+            <option value="native">하나, 둘, 셋 (우리말)</option>
+        </select>
     </div>
-    
-    <div class="input-group">
-        <label>시간 간격 (초)</label>
-        <input type="number" id="intervalSec" value="7">
+
+    <div style="display: flex; gap: 10px;">
+        <div class="input-group" style="flex:1">
+            <label>목표 숫자</label>
+            <input type="number" id="maxNum" value="500">
+        </div>
+        <div class="input-group" style="flex:1">
+            <label>간격 (초)</label>
+            <input type="number" id="intervalSec" value="7">
+        </div>
     </div>
 
     <div id="display">0</div>
 
-    <button id="startBtn">시작</button>
-    <button id="stopBtn" class="stop-btn" style="display:none;">중단</button>
+    <button id="startBtn">시작하기</button>
+    <div class="btn-container" id="controlPanel" style="display:none;">
+        <button id="pauseBtn">일시정지</button>
+        <button id="stopBtn">초기화</button>
+    </div>
 </div>
 
 <script>
     const display = document.getElementById('display');
     const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
     const stopBtn = document.getElementById('stopBtn');
-    const maxNumInput = document.getElementById('maxNum');
-    const intervalInput = document.getElementById('intervalSec');
+    const controlPanel = document.getElementById('controlPanel');
     
     let currentNumber = 1;
     let timer = null;
+    let isPaused = false;
+
+    // "하나, 둘, 셋" 변환 함수 (99까지만 완벽 지원, 그 이상은 한자어 혼용)
+    function toNativeKorean(num) {
+        const units = ["", "하나", "둘", "셋", "넷", "다섯", "여섯", "일곱", "여덟", "아홉"];
+        const tens = ["", "열", "스물", "서른", "마흔", "쉰", "예순", "일흔", "여든", "아흔"];
+        
+        if (num === 0) return "영";
+        if (num < 10) return units[num];
+        if (num < 100) return tens[Math.floor(num/10)] + units[num%10];
+        return num.toString(); // 100 이상은 보통 한자어로 읽으므로 그대로 반환
+    }
 
     function speak(text) {
-        // 이전 음성이 재생 중이면 취소해서 밀리지 않게 함
         window.speechSynthesis.cancel();
         const message = new SpeechSynthesisUtterance(text);
         message.lang = 'ko-KR';
@@ -114,44 +139,65 @@
     }
 
     function count() {
-        const max = parseInt(maxNumInput.value);
+        if (isPaused) return;
+
+        const max = parseInt(document.getElementById('maxNum').value);
+        const type = document.getElementById('voiceType').value;
         
         if (currentNumber > max) {
             stopCounting();
-            speak("목표에 도달했습니다.");
+            speak("목표 달성");
             return;
         }
 
         display.textContent = currentNumber;
-        speak(currentNumber.toString());
+        
+        // 읽기 방식 선택
+        const speechText = (type === 'native' && currentNumber < 100) 
+                           ? toNativeKorean(currentNumber) 
+                           : currentNumber.toString();
+        
+        speak(speechText);
         currentNumber++;
     }
 
     function startCounting() {
-        const interval = parseInt(intervalInput.value) * 1000;
-        
-        if(isNaN(interval) || interval <= 0) {
-            alert("올바른 시간을 입력해주세요.");
-            return;
-        }
+        const interval = parseInt(document.getElementById('intervalSec').value) * 1000;
+        if(isNaN(interval) || interval <= 0) return alert("시간을 확인해주세요.");
 
         currentNumber = 1;
-        startBtn.disabled = true;
-        stopBtn.style.display = 'block';
+        isPaused = false;
+        startBtn.style.display = 'none';
+        controlPanel.style.display = 'grid';
         
-        count(); // 즉시 시작
+        count();
         timer = setInterval(count, interval);
+    }
+
+    function togglePause() {
+        isPaused = !isPaused;
+        pauseBtn.textContent = isPaused ? "재개" : "일시정지";
+        pauseBtn.style.backgroundColor = isPaused ? "#55efc4" : "var(--pause-color)";
+        if (!isPaused) {
+            // 재개할 때 즉시 다음 숫자 읽기 (선택 사항)
+            // count(); 
+        }
     }
 
     function stopCounting() {
         clearInterval(timer);
-        startBtn.disabled = false;
-        stopBtn.style.display = 'none';
+        timer = null;
+        isPaused = false;
+        startBtn.style.display = 'block';
+        controlPanel.style.display = 'none';
+        pauseBtn.textContent = "일시정지";
+        pauseBtn.style.backgroundColor = "var(--pause-color)";
         display.textContent = "0";
         window.speechSynthesis.cancel();
     }
 
     startBtn.addEventListener('click', startCounting);
+    pauseBtn.addEventListener('click', togglePause);
     stopBtn.addEventListener('click', stopCounting);
 </script>
 
